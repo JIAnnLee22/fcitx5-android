@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '*-floating*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_and_release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch source code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android environment
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android CMake
+        run: |
+          sdkmanager --install "cmake;3.31.6"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y extra-cmake-modules gettext
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup APK signing
+        env:
+          REPO_SIGN_KEY_BASE64: ${{ secrets.SIGN_KEY_BASE64 }}
+          REPO_SIGN_KEY_PWD: ${{ secrets.SIGN_KEY_PWD }}
+          REPO_SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
+        run: |
+          if [ -n "$REPO_SIGN_KEY_BASE64" ]; then
+            {
+              echo "SIGN_KEY_BASE64<<EOF"
+              echo "$REPO_SIGN_KEY_BASE64"
+              echo "EOF"
+            } >> "$GITHUB_ENV"
+            {
+              echo "SIGN_KEY_PWD<<EOF"
+              echo "$REPO_SIGN_KEY_PWD"
+              echo "EOF"
+            } >> "$GITHUB_ENV"
+            {
+              echo "SIGN_KEY_ALIAS<<EOF"
+              echo "$REPO_SIGN_KEY_ALIAS"
+              echo "EOF"
+            } >> "$GITHUB_ENV"
+            echo "SIGNING_NOTE=Signed with repository release keystore." >> "$GITHUB_ENV"
+          else
+            KEY_PATH="${{ runner.temp }}/ci-release.p12"
+            KEY_PWD="fcitx5-android-ci-release"
+            KEY_ALIAS="release"
+            keytool -genkeypair -v \
+              -keystore "$KEY_PATH" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias "$KEY_ALIAS" \
+              -storepass "$KEY_PWD" \
+              -keypass "$KEY_PWD" \
+              -dname "CN=fcitx5-android-floating, OU=CI, O=fcitx5-android, L=NA, ST=NA, C=US"
+            echo "SIGN_KEY_FILE=$KEY_PATH" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PWD=$KEY_PWD" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGNING_NOTE=Signed with ephemeral CI release key (if upgrading from a differently signed build, uninstall the previous app first)." >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Release APK
+        run: |
+          ./gradlew :app:assembleRelease
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-apks
+          path: app/build/outputs/apk/release/
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body: |
+            Floating keyboard & Xiaomi IME switch optimization release (`${{ github.ref_name }}`).
+
+            - Gboard-style floating keyboard: drag bottom handle to move, drag down to dock, 4-corner proportional resize frame with scale percentage & reset.
+            - Auto-float in landscape preference (`auto_floating_in_landscape`).
+            - Quick floating toggle & IME switching optimizations (long-press hide button, toolbar switch button, system IME picker shortcut).
+            - ${{ env.SIGNING_NOTE }}
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/build-metadata.json

@@ -114,7 +114,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             showStatusIcon(StatusIconMapping.fromEntry(fcitx.runImmediately { inputMethodEntryCached }))
         }
         window.window?.let {
-            navbarMgr.evaluate(it, isVirtualKeyboard)
+            navbarMgr.evaluate(it, isVirtualKeyboard, resolveFloatingMode())
         }
     }
 
@@ -166,10 +166,61 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         return newCandidatesView
     }
 
+    private var landscapeFloatingOverride: Boolean? = null
+
+    fun resolveFloatingMode(): Boolean {
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return if (isLandscape) {
+            if (prefs.keyboard.autoFloatingInLandscape.getValue()) {
+                landscapeFloatingOverride ?: true
+            } else {
+                prefs.internal.floatingLandscape.getValue()
+            }
+        } else {
+            prefs.internal.floatingPortrait.getValue()
+        }
+    }
+
+    fun setFloatingMode(floating: Boolean) {
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isLandscape) {
+            if (prefs.keyboard.autoFloatingInLandscape.getValue()) {
+                landscapeFloatingOverride = floating
+            } else {
+                prefs.internal.floatingLandscape.setValue(floating)
+            }
+        } else {
+            prefs.internal.floatingPortrait.setValue(floating)
+        }
+        onFloatingStateUpdated()
+    }
+
+    fun toggleFloatingMode() = setFloatingMode(!resolveFloatingMode())
+
+    private fun onFloatingStateUpdated() {
+        val floating = resolveFloatingMode()
+        window.window?.let {
+            navbarMgr.evaluate(it, inputDeviceMgr.isVirtualKeyboard, floating)
+            it.decorView.requestApplyInsets()
+        }
+        inputView?.syncFloatingMode(floating)
+        decorView.requestLayout()
+    }
+
     private fun replaceInputViews(theme: Theme) {
-        navbarMgr.evaluate(window.window!!, inputDeviceMgr.isVirtualKeyboard)
+        navbarMgr.evaluate(
+            window.window!!,
+            inputDeviceMgr.isVirtualKeyboard,
+            resolveFloatingMode()
+        )
         replaceInputView(theme)
         replaceCandidateView(theme)
+    }
+
+    @Keep
+    private val autoFloatingInLandscapeListener = ManagedPreference.OnChangeListener<Boolean> { _, _ ->
+        landscapeFloatingOverride = null
+        onFloatingStateUpdated()
     }
 
     @Keep
@@ -216,6 +267,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         recreateInputViewPrefs.forEach {
             it.registerOnChangeListener(recreateInputViewListener)
         }
+        prefs.keyboard.autoFloatingInLandscape.registerOnChangeListener(autoFloatingInLandscapeListener)
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.addOnChangedListener(onThemeChangeListener)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -536,6 +588,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         postFcitxJob { reset() }
+        if (lastKnownConfig.orientation != newConfig.orientation) {
+            landscapeFloatingOverride = null
+        }
         /**
          * skip keyboard|keyboardHidden changes, because we have [inputDeviceMgr]
          * skip uiMode (system light/dark mode) changes, because we have [onThemeChangeListener]
@@ -599,11 +654,22 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         if (inputDeviceMgr.isVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
-            outInsets.apply {
-                contentTopInsets = inputViewLocation[1]
-                visibleTopInsets = inputViewLocation[1]
-                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+            val iv = inputView
+            if (iv != null && iv.isFloatingMode) {
+                val h = decorView.height
+                outInsets.apply {
+                    contentTopInsets = h
+                    visibleTopInsets = h
+                    touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                    iv.getFloatingTouchableRegion(touchableRegion)
+                }
+            } else {
+                iv?.keyboardView?.getLocationInWindow(inputViewLocation)
+                outInsets.apply {
+                    contentTopInsets = inputViewLocation[1]
+                    visibleTopInsets = inputViewLocation[1]
+                    touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+                }
             }
         } else {
             val n = decorView.findViewById<View>(android.R.id.navigationBarBackground)?.height ?: 0
@@ -1050,6 +1116,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         decorLocationUpdated = false
+        inputView?.dismissResizeOverlay()
         inputDeviceMgr.onFinishInputView()
         currentInputConnection?.apply {
             finishComposingText()
@@ -1087,6 +1154,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
+        prefs.keyboard.autoFloatingInLandscape.unregisterOnChangeListener(autoFloatingInLandscapeListener)
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         super.onDestroy()

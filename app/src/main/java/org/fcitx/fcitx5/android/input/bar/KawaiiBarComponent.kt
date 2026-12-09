@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2025 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.bar
 
@@ -105,6 +105,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val toolbarNumRowOnPassword by prefs.keyboard.toolbarNumRowOnPassword
     private val showVoiceInputButton by prefs.keyboard.showVoiceInputButton
     private val preferredVoiceInput by prefs.keyboard.preferredVoiceInput
+    private val longPressHideKeyToSwitchIme by prefs.keyboard.longPressHideKeyToSwitchIme
 
     private var clipboardTimeoutJob: Job? = null
 
@@ -285,6 +286,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             }
             hideKeyboardButton.apply {
                 setOnClickListener(hideKeyboardCallback)
+                setOnLongClickListener {
+                    if (longPressHideKeyToSwitchIme) {
+                        InputMethodUtil.showPicker()
+                        true
+                    } else {
+                        false
+                    }
+                }
                 swipeEnabled = true
                 swipeThresholdY = dp(HEIGHT.toFloat())
                 swipeThresholdX = swipeThresholdY
@@ -302,6 +311,19 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
                 clipboardButton.setOnClickListener {
                     windowManager.attachWindow(ClipboardWindow())
+                }
+                setFloatingActive(service.resolveFloatingMode())
+                floatingButton.setOnClickListener {
+                    service.toggleFloatingMode()
+                }
+                switchImeButton.apply {
+                    setOnClickListener {
+                        commonKeyActionListener.showInputMethodPicker()
+                    }
+                    setOnLongClickListener {
+                        InputMethodUtil.showPicker()
+                        true
+                    }
                 }
                 moreButton.setOnClickListener {
                     windowManager.attachWindow(StatusAreaWindow())
@@ -538,6 +560,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     companion object {
         const val HEIGHT = 40
+    }
+
+    override fun onFloatingModeUpdate(floating: Boolean) {
+        idleUi.buttonsUi.setFloatingActive(floating)
     }
 
     fun onKeyboardLayoutSwitched(isNumber: Boolean) {

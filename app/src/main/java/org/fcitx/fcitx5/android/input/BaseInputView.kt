@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2024-2025 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2024-2026 Fcitx5 for Android Contributors
  */
 
 package org.fcitx.fcitx5.android.input
@@ -112,8 +112,11 @@ abstract class BaseInputView(
 
     private val navbarBackground by ThemeManager.prefs.navbarBackground
 
-    protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        if (navbarBackground != ThemePrefs.NavbarBackground.Full) {
+    protected fun getNavBarBottomInset(
+        windowInsets: WindowInsets,
+        ignorePref: Boolean = false
+    ): Int {
+        if (!ignorePref && navbarBackground != ThemePrefs.NavbarBackground.Full) {
             return 0
         }
         val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
@@ -133,11 +136,11 @@ abstract class BaseInputView(
         return insetsBottom
     }
 
-    private val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
+    protected val ignoreSystemWindowInsets by AppPrefs.getInstance().advanced.ignoreSystemWindowInsets
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (ignoreSystemWindowInsets) {
+        if (ignoreSystemWindowInsets && this !is InputView) {
             // suppress view's own onApplyWindowInsets
             setOnApplyWindowInsetsListener { _, insets -> insets }
         } else {

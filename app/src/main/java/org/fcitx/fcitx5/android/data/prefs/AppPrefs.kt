@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2025 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.data.prefs
 
@@ -36,6 +36,14 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val pid = int("pid", 0)
         val editorInfoInspector = bool("editor_info_inspector", false)
         val needNotifications = bool("need_notifications", true)
+        val floatingPortrait = bool("floating_portrait", false)
+        val floatingLandscape = bool("floating_landscape", false)
+        val floatingX = float("floating_x", -1f)
+        val floatingY = float("floating_y", -1f)
+        val floatingScale = float("floating_scale", 0.85f)
+        val floatingXLandscape = float("floating_x_landscape", -1f)
+        val floatingYLandscape = float("floating_y_landscape", -1f)
+        val floatingScaleLandscape = float("floating_scale_landscape", 0.72f)
     }
 
     inner class Advanced : ManagedPreferenceCategory(R.string.advanced, sharedPreferences) {
@@ -184,6 +192,18 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "lang_switch_key_behavior",
             LangSwitchBehavior.Enumerate
         ) { showLangSwitchKey.getValue() }
+        val longPressHideKeyToSwitchIme = switch(
+            R.string.long_press_hide_key_switch_ime,
+            "long_press_hide_key_switch_ime",
+            DeviceUtil.isMIUI,
+            R.string.long_press_hide_key_switch_ime_summary
+        )
+        val autoFloatingInLandscape = switch(
+            R.string.auto_floating_in_landscape,
+            "auto_floating_in_landscape",
+            false,
+            R.string.auto_floating_in_landscape_summary
+        )
 
         val keyboardHeightPercent: ManagedPreference.PInt
         val keyboardHeightPercentLandscape: ManagedPreference.PInt

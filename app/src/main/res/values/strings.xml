@@ -321,4 +321,15 @@
     <string name="keyboard_height_percent_base">Keyboard height percent base</string>
     <string name="display_metrics">Display metrics (Resources.getDisplayMetrics)</string>
     <string name="real_size">Real size (Display.getRealSize)</string>
+    <string name="floating_keyboard">Floating keyboard</string>
+    <string name="auto_floating_in_landscape">Auto-float in landscape</string>
+    <string name="auto_floating_in_landscape_summary">Automatically switch to floating keyboard in landscape orientation</string>
+    <string name="exit_floating_keyboard">Dock keyboard</string>
+    <string name="release_to_dock">Release to dock keyboard</string>
+    <string name="resize_floating_keyboard">Resize floating keyboard</string>
+    <string name="switch_input_method">Switch input method</string>
+    <string name="system_input_method_picker">System picker</string>
+    <string name="show_system_ime_picker">Show system input method picker</string>
+    <string name="long_press_hide_key_switch_ime">Long press hide button to switch IME</string>
+    <string name="long_press_hide_key_switch_ime_summary">Open system input method picker (helpful on MIUI/HyperOS gesture navigation)</string>
 </resources>

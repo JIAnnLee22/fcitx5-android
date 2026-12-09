@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.dialog
 
@@ -13,6 +13,7 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
 import org.fcitx.fcitx5.android.utils.AppUtil
+import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import splitties.dimensions.dp
 import splitties.resources.styledDrawable
 import splitties.views.dsl.core.matchParent
@@ -43,9 +44,9 @@ object InputMethodPickerDialog {
                 layoutManager = verticalLayoutManager()
                 adapter = InputMethodListAdapter(entries, enabledIndex) {
                     val (uniqueName, _, ime) = it
+                    dialog.dismiss()
                     if (ime) service.switchInputMethod(uniqueName)
                     else service.lifecycleScope.launch { fcitx.activateIme(uniqueName) }
-                    dialog.dismiss()
                 }
                 styledDrawable(android.R.attr.dividerHorizontal)?.let {
                     addItemDecoration(SingleDividerDecoration(it, dividerIndex))
@@ -53,6 +54,12 @@ object InputMethodPickerDialog {
             })
             .setNeutralButton(R.string.input_methods) { _, _ ->
                 AppUtil.launchMainToInputMethodList(context)
+            }
+            .setPositiveButton(R.string.system_input_method_picker) { _, _ ->
+                dialog.dismiss()
+                service.window.window?.decorView?.post {
+                    InputMethodUtil.showPicker()
+                }
             }
             .create()
         return dialog

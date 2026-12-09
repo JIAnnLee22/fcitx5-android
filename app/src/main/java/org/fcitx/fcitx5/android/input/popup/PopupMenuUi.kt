@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.popup
 
@@ -21,6 +21,7 @@ import splitties.views.dsl.core.imageView
 import splitties.views.dsl.core.lParams
 import splitties.views.imageDrawable
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 class PopupMenuUi(
     override val ctx: Context,
@@ -28,7 +29,8 @@ class PopupMenuUi(
     outerBounds: Rect,
     triggerBounds: Rect,
     onDismissSelf: PopupContainerUi.() -> Unit = {},
-    private val items: Array<KeyDef.Popup.Menu.Item>
+    private val items: Array<KeyDef.Popup.Menu.Item>,
+    private val scale: Float = 1f
 ) : PopupContainerUi(ctx, theme, outerBounds, triggerBounds, onDismissSelf) {
 
     private val keySize = ctx.dp(48)
@@ -51,10 +53,15 @@ class PopupMenuUi(
     )
 
     private val columnCount = items.size
-    private val focusColumn =
-        calcInitialFocusedColumn(columnCount, keySize, outerBounds, triggerBounds)
+    private val focusColumn = calcInitialFocusedColumn(
+        columnCount,
+        (keySize * scale).roundToInt(),
+        outerBounds,
+        triggerBounds
+    )
 
-    override val offsetX = ((triggerBounds.width() - keySize) / 2) - (keySize * focusColumn)
+    override val offsetX =
+        ((triggerBounds.width() / scale - keySize) / 2).roundToInt() - (keySize * focusColumn)
     override val offsetY = ctx.dp(-52)
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)

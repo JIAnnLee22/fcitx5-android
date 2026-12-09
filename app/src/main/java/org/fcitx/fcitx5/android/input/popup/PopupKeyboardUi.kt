@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.popup
 
@@ -53,7 +53,8 @@ class PopupKeyboardUi(
     private val keyHeight: Int,
     private val popupHeight: Int,
     private val keys: Array<String>,
-    private val labels: Array<String>
+    private val labels: Array<String>,
+    private val scale: Float = 1f
 ) : PopupContainerUi(ctx, theme, outerBounds, triggerBounds, onDismissSelf) {
 
     class PopupKeyUi(override val ctx: Context, val theme: Theme, val text: String) : Ui {
@@ -95,7 +96,12 @@ class PopupKeyboardUi(
         columnCount = (keyCount / rowCount).roundToInt()
 
         focusRow = 0
-        focusColumn = calcInitialFocusedColumn(columnCount, keyWidth, outerBounds, triggerBounds)
+        focusColumn = calcInitialFocusedColumn(
+            columnCount,
+            (keyWidth * scale).roundToInt(),
+            outerBounds,
+            triggerBounds
+        )
     }
 
     /**
@@ -127,8 +133,10 @@ class PopupKeyboardUi(
      * Applying only `1.` parts of both X and Y offset, the origin should transform from `o` to `p`.
      * `2.` parts of both offset transform it from `p` to `c`.
      */
-    override val offsetX = ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn)
-    override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1))
+    override val offsetX =
+        ((triggerBounds.width() / scale - keyWidth) / 2).roundToInt() - (keyWidth * focusColumn)
+    override val offsetY =
+        (triggerBounds.height() / scale - popupHeight).roundToInt() - (keyHeight * (rowCount - 1))
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
 

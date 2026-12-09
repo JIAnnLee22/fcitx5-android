@@ -321,4 +321,15 @@
     <string name="keyboard_height_percent_base">键盘高度百分比</string>
     <string name="display_metrics">显示指标 (Resources.getDisplayMetrics)</string>
     <string name="real_size">真实尺寸 (Display.getRealSize)</string>
+    <string name="floating_keyboard">悬浮键盘</string>
+    <string name="auto_floating_in_landscape">横屏时自动悬浮</string>
+    <string name="auto_floating_in_landscape_summary">在横屏状态下自动切换为悬浮键盘</string>
+    <string name="exit_floating_keyboard">停靠键盘</string>
+    <string name="release_to_dock">松开以停靠键盘</string>
+    <string name="resize_floating_keyboard">调整悬浮键盘大小</string>
+    <string name="switch_input_method">切换输入法</string>
+    <string name="system_input_method_picker">系统输入法选择器</string>
+    <string name="show_system_ime_picker">显示系统输入法选择器</string>
+    <string name="long_press_hide_key_switch_ime">长按隐藏键切换输入法</string>
+    <string name="long_press_hide_key_switch_ime_summary">打开系统输入法选择器（适用于小米澎湃 OS / MIUI 隐藏手势提示线后不便切换的情况）</string>
 </resources>

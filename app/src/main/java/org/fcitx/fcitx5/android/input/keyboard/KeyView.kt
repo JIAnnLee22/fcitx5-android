@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2023 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
@@ -78,10 +78,10 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 
     private val cachedLocation = intArrayOf(0, 0)
     private val cachedBounds = Rect()
-    private var boundsValid = false
     val bounds: Rect
-        get() = cachedBounds.also {
-            if (!boundsValid) updateBounds()
+        get() {
+            updateBounds()
+            return Rect(cachedBounds)
         }
 
     /**
@@ -185,12 +185,23 @@ abstract class KeyView(ctx: Context, val theme: Theme, val def: KeyDef.Appearanc
 
     fun updateBounds() {
         val (x, y) = cachedLocation.also { appearanceView.getLocationInWindow(it) }
-        cachedBounds.set(x, y, x + appearanceView.width, y + appearanceView.height)
-        boundsValid = true
+        var sx = 1f
+        var sy = 1f
+        var cur: View? = appearanceView
+        while (cur != null) {
+            sx *= cur.scaleX
+            sy *= cur.scaleY
+            cur = cur.parent as? View
+        }
+        cachedBounds.set(
+            x,
+            y,
+            x + (appearanceView.width * sx).roundToInt(),
+            y + (appearanceView.height * sy).roundToInt()
+        )
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        boundsValid = false
         if (layoutMarginLeft != 0f || layoutMarginRight != 0f) {
             val w = right - left
             val h = bottom - top

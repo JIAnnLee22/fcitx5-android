@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2025 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 package org.fcitx.fcitx5.android.input.status
 
@@ -26,9 +26,12 @@ import org.fcitx.fcitx5.android.input.dependency.fcitx
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dependency.theme
 import org.fcitx.fcitx5.android.input.editorinfo.EditorInfoWindow
+import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
+import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Floating
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.InputMethod
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.Keyboard
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ReloadConfig
+import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.SwitchInputMethod
 import org.fcitx.fcitx5.android.input.status.StatusAreaEntry.Android.Type.ThemeList
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
@@ -52,33 +55,44 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     private val fcitx: FcitxConnection by manager.fcitx()
     private val theme by manager.theme()
     private val windowManager: InputWindowManager by manager.must()
+    private val commonKeyActionListener: CommonKeyActionListener by manager.must()
 
     private val editorInfoInspector by AppPrefs.getInstance().internal.editorInfoInspector
+    private var latestFcitxActions: Array<Action> = arrayOf()
 
-    private val staticEntries by lazy {
-        arrayOf(
-            StatusAreaEntry.Android(
-                context.getString(R.string.theme),
-                R.drawable.ic_baseline_palette_24,
-                ThemeList
-            ),
-            StatusAreaEntry.Android(
-                context.getString(R.string.input_method_options),
-                R.drawable.ic_baseline_language_24,
-                InputMethod
-            ),
-            StatusAreaEntry.Android(
-                context.getString(R.string.reload_config),
-                R.drawable.ic_baseline_sync_24,
-                ReloadConfig
-            ),
-            StatusAreaEntry.Android(
-                context.getString(R.string.virtual_keyboard),
-                R.drawable.ic_baseline_keyboard_24,
-                Keyboard
-            )
+    private fun buildStaticEntries() = arrayOf(
+        StatusAreaEntry.Android(
+            context.getString(R.string.theme),
+            R.drawable.ic_baseline_palette_24,
+            ThemeList
+        ),
+        StatusAreaEntry.Android(
+            context.getString(R.string.input_method_options),
+            R.drawable.ic_baseline_language_24,
+            InputMethod
+        ),
+        StatusAreaEntry.Android(
+            context.getString(R.string.reload_config),
+            R.drawable.ic_baseline_sync_24,
+            ReloadConfig
+        ),
+        StatusAreaEntry.Android(
+            context.getString(R.string.virtual_keyboard),
+            R.drawable.ic_baseline_keyboard_24,
+            Keyboard
+        ),
+        StatusAreaEntry.Android(
+            context.getString(R.string.floating_keyboard),
+            R.drawable.ic_baseline_picture_in_picture_alt_24,
+            Floating,
+            active = service.resolveFloatingMode()
+        ),
+        StatusAreaEntry.Android(
+            context.getString(R.string.switch_input_method),
+            R.drawable.ic_baseline_swap_horiz_24,
+            SwitchInputMethod
         )
-    }
+    )
 
     private fun activateAction(action: Action) {
         fcitx.launchOnReady {
@@ -152,6 +166,10 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
                         }
                         Keyboard -> AppUtil.launchMainToKeyboard(context)
                         ThemeList -> AppUtil.launchMainToThemeList(context)
+                        Floating -> {
+                            service.toggleFloatingMode()
+                        }
+                        SwitchInputMethod -> commonKeyActionListener.showInputMethodPicker()
                     }
                 }
             }
@@ -173,8 +191,9 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     }
 
     override fun onStatusAreaUpdate(actions: Array<Action>) {
+        latestFcitxActions = actions
         adapter.entries = arrayOf(
-            *staticEntries,
+            *buildStaticEntries(),
             *Array(actions.size) { StatusAreaEntry.fromAction(actions[it]) }
         )
     }
@@ -205,6 +224,10 @@ class StatusAreaWindow : InputWindow.ExtendedInputWindow<StatusAreaWindow>(),
     }
 
     override fun onCreateBarExtension() = barExtension
+
+    override fun onFloatingModeUpdate(floating: Boolean) {
+        onStatusAreaUpdate(latestFcitxActions)
+    }
 
     override fun onAttached() {
         fcitx.launchOnReady {

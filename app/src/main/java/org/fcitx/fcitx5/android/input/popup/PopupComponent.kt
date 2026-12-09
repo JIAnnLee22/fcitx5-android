@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.popup
 
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,7 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.lParams
 import java.util.LinkedList
+import kotlin.math.roundToInt
 
 class PopupComponent :
     UniqueComponent<PopupComponent>(), Dependent, ManagedHandler by managedHandler() {
@@ -44,9 +46,14 @@ class PopupComponent :
 
     private val showingContainerUi = HashMap<Int, PopupContainerUi>()
 
-    private val keyBottomMargin by lazy {
-        context.dp(ThemeManager.prefs.keyVerticalMargin.getValue())
-    }
+    private val keyBottomMargin: Int
+        get() = context.dp(
+            if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                ThemeManager.prefs.keyVerticalMarginLandscape.getValue()
+            } else {
+                ThemeManager.prefs.keyVerticalMargin.getValue()
+            }
+        )
     private val popupWidth by lazy {
         context.dp(38)
     }
@@ -60,6 +67,8 @@ class PopupComponent :
         context.dp(ThemeManager.prefs.keyRadius.getValue()).toFloat()
     }
     private val hideThreshold = 100L
+
+    var popupScale: Float = 1f
 
     private val rootLocation = intArrayOf(0, 0)
     private val rootBounds: Rect = Rect()
@@ -80,6 +89,26 @@ class PopupComponent :
         }
     }
 
+    private fun applyPopupEntryLayout(popup: PopupEntryUi, bounds: Rect) {
+        popup.root.apply {
+            pivotX = popupWidth / 2f
+            pivotY = popupHeight.toFloat()
+            scaleX = popupScale
+            scaleY = popupScale
+        }
+        popup.root.layoutParams = FrameLayout.LayoutParams(popupWidth, popupHeight).apply {
+            // align popup bottom with key border bottom [^1]
+            val minLeft = -(popupWidth * (1f - popupScale) / 2f).roundToInt()
+            val maxLeft = (rootBounds.width() - popupWidth - minLeft).coerceAtLeast(minLeft)
+            val minTop = -(popupHeight * (1f - popupScale)).roundToInt()
+            val maxTop = (rootBounds.height() - popupHeight).coerceAtLeast(minTop)
+            topMargin = (bounds.bottom - popupHeight - (keyBottomMargin * popupScale).roundToInt() - rootBounds.top)
+                .coerceIn(minTop, maxTop)
+            leftMargin = ((bounds.left + bounds.right - popupWidth) / 2 - rootBounds.left)
+                .coerceIn(minLeft, maxLeft)
+        }
+    }
+
     private fun showPopup(viewId: Int, content: String, bounds: Rect) {
         showingEntryUi[viewId]?.apply {
             dismissJobs[viewId]?.also {
@@ -87,6 +116,7 @@ class PopupComponent :
             }
             lastShowTime = System.currentTimeMillis()
             setText(content)
+            applyPopupEntryLayout(this, bounds)
             return
         }
         val popup = (freeEntryUi.poll()
@@ -94,11 +124,7 @@ class PopupComponent :
             lastShowTime = System.currentTimeMillis()
             setText(content)
         }
-        popup.root.layoutParams = FrameLayout.LayoutParams(popupWidth, popupHeight).apply {
-            // align popup bottom with key border bottom [^1]
-            topMargin = bounds.bottom - popupHeight - keyBottomMargin
-            leftMargin = (bounds.left + bounds.right - popupWidth) / 2
-        }
+        applyPopupEntryLayout(popup, bounds)
         // make sure that popup.root does not have parent view before adding it under root container
         // it's wired that on some devices it would have a parent view despite it was newly created
         // or just polled from freeEntryUi
@@ -145,7 +171,8 @@ class PopupComponent :
             // position popup keyboard higher, because of [^1]
             popupHeight + keyBottomMargin,
             keys,
-            labels
+            labels,
+            popupScale
         )
         showPopupContainer(viewId, keyboardUi)
     }
@@ -161,15 +188,22 @@ class PopupComponent :
             bounds,
             { dismissPopup(viewId) },
             menu.items,
+            popupScale
         )
         showPopupContainer(viewId, menuUi)
     }
 
     private fun showPopupContainer(viewId: Int, ui: PopupContainerUi) {
+        ui.root.apply {
+            pivotX = 0f
+            pivotY = 0f
+            scaleX = popupScale
+            scaleY = popupScale
+        }
         root.apply {
             add(ui.root, lParams {
-                leftMargin = ui.triggerBounds.left + ui.offsetX - rootBounds.left
-                topMargin = ui.triggerBounds.top + ui.offsetY - rootBounds.top
+                leftMargin = ui.triggerBounds.left + (ui.offsetX * popupScale).roundToInt() - rootBounds.left
+                topMargin = ui.triggerBounds.top + (ui.offsetY * popupScale).roundToInt() - rootBounds.top
             })
         }
         showingContainerUi[viewId] = ui

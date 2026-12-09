@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2024-2025 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2024-2026 Fcitx5 for Android Contributors
  */
 
 package org.fcitx.fcitx5.android.input
@@ -75,9 +75,17 @@ class NavigationBarManager {
         }
     }
 
-    fun evaluate(window: Window, isVirtualKeyboard: Boolean) {
+    fun evaluate(window: Window, isVirtualKeyboard: Boolean, isFloating: Boolean = false) {
         if (isVirtualKeyboard) {
-            evaluateWithVirtualKeyboard(window)
+            if (isFloating) {
+                shouldUpdateNavbarForeground = false
+                shouldUpdateNavbarBackground = false
+                window.useSystemNavbarBackground(false)
+                window.setNavbarBackgroundColor(Color.TRANSPARENT)
+                window.enforceNavbarContrast(false)
+            } else {
+                evaluateWithVirtualKeyboard(window)
+            }
         } else {
             // always color navbar to avoid CandidatesView being drawn behind it
             shouldUpdateNavbarForeground = true

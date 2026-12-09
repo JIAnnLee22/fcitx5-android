@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: Copyright 2021-2024 Fcitx5 for Android Contributors
+ * SPDX-FileCopyrightText: Copyright 2021-2026 Fcitx5 for Android Contributors
  */
 
 package org.fcitx.fcitx5.android.input.keyboard
@@ -34,6 +34,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.UnicodeAction
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
+import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.switchToNextIME
 import org.mechdancer.dependency.Dependent
 import org.mechdancer.dependency.UniqueComponent
@@ -79,7 +80,7 @@ class CommonKeyActionListener :
         reset()
     }
 
-    private fun showInputMethodPicker() {
+    fun showInputMethodPicker() {
         fcitx.launchOnReady {
             service.lifecycleScope.launch {
                 service.showDialog(InputMethodPickerDialog.build(it, service, context))
@@ -129,6 +130,8 @@ class CommonKeyActionListener :
                         LangSwitchBehavior.NextInputMethodApp -> {
                             service.switchToNextIME()
                         }
+                        LangSwitchBehavior.ShowPicker -> showInputMethodPicker()
+                        LangSwitchBehavior.ShowSystemPicker -> InputMethodUtil.showPicker()
                     }
                 }
                 is ShowInputMethodPickerAction -> showInputMethodPicker()
@@ -180,6 +183,8 @@ class CommonKeyActionListener :
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.NextInputMethodApp -> service.switchToNextIME()
+                        SpaceLongPressBehavior.ShowSystemPicker -> InputMethodUtil.showPicker()
                     }
                 }
                 else -> {}
